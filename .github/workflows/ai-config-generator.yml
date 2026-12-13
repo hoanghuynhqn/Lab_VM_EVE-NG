@@ -3,6 +3,8 @@ name: Gemini AI Config Generator -> Git PR
 on:
   issues:
     types: [opened]
+  issue_comment:
+    types: [created]
   workflow_dispatch:
     inputs:
       network_request:
@@ -17,15 +19,22 @@ permissions:
 
 jobs:
   generate-and-collect-in-git:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.issue.title, '[AI]')
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issues' && startsWith(github.event.issue.title, '[AI]')) ||
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '/generate'))
     runs-on: [self-hosted, linux, eve-ng]
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      USER_REQUEST: ${{ github.event.inputs.network_request || format('{0}: {1}', github.event.issue.title, github.event.issue.body) }}
+      ISSUE_TITLE: ${{ github.event.issue.title }}
+      ISSUE_BODY: ${{ github.event.issue.body }}
+      INPUT_REQ: ${{ github.event.inputs.network_request }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Ask Gemini to Generate Configs & Commit to Git
-        run: python3 scripts/gemini_generate_pr.py
+        run: |
+          export USER_REQUEST="${INPUT_REQ:-${ISSUE_TITLE}: ${ISSUE_BODY}}"
+          python3 scripts/gemini_generate_pr.py
