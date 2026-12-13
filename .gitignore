@@ -8,3 +8,8 @@
 __pycache__/
 *.retry
 .venv/
+
+# SSH Keys
+Git_SSH*
+*.pem
+*.key
