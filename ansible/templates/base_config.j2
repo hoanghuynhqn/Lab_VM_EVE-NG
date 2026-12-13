@@ -1,0 +1,13 @@
+hostname {{ inventory_hostname }}
+!
+banner motd ^C
+Authorized Access Only - Managed via GitOps CI/CD
+^C
+!
+ntp server 192.168.75.1
+!
+interface Loopback0
+ description Managed by GitHub Actions + Ansible
+ ip address {{ loopback_ip }} 255.255.255.255
+ no shutdown
+!
