@@ -6,7 +6,7 @@
     - name: Apply L3VPN VRF and BGP configuration on IOS-XR
       cisco.iosxr.iosxr_config:
         src: templates/l3vpn_iosxr.j2
-        commit_comment: "Automated L3VPN deployment via GitOps"
+        comment: "Automated L3VPN deployment via GitOps"
 
 - name: Deploy L3VPN Configuration on IOSv (SRT_02)
   hosts: SRT_02
