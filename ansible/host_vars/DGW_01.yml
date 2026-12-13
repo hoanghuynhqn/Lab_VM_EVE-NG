@@ -1,6 +1,6 @@
 ---
 ansible_host: 192.168.100.101
-ansible_network_os: cisco.ios
+ansible_network_os: cisco.iosxr.iosxr
 ansible_user: hoangpv
 ansible_ssh_pass: cisco
 
