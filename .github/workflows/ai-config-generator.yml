@@ -1,0 +1,31 @@
+name: Gemini AI Config Generator -> Git PR
+
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+    inputs:
+      network_request:
+        description: 'Describe the network configuration you want Gemini to build'
+        required: true
+        default: 'Configure L3VPN VRF and BGP routing policy between SRT_02 and DGW_01'
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  generate-and-collect-in-git:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.issue.title, '[AI]')
+    runs-on: [self-hosted, linux, eve-ng]
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      USER_REQUEST: ${{ github.event.inputs.network_request || format('{0}: {1}', github.event.issue.title, github.event.issue.body) }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Ask Gemini to Generate Configs & Commit to Git
+        run: python3 scripts/gemini_generate_pr.py
