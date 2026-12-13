@@ -1,7 +1,12 @@
----
 all:
-  children:
-    srt_dgw_devices:
-      hosts:
-        SRT_02:
-        DGW_01:
+  hosts:
+    SRT_02:
+      ansible_host: 192.168.100.11
+      ansible_network_os: iosxr
+      ansible_user: admin
+      ansible_password: "{{ lookup('env', 'ROUTER_PASSWORD') }}"
+    DGW_01:
+      ansible_host: 192.168.100.12
+      ansible_network_os: iosxr
+      ansible_user: admin
+      ansible_password: "{{ lookup('env', 'ROUTER_PASSWORD') }}"
