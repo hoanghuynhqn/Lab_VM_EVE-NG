@@ -1,6 +1,7 @@
 all:
   vars:
     ansible_connection: ansible.netcommon.network_cli
+    ansible_network_cli_ssh_type: paramiko
     ansible_user: hoangpv
     ansible_password: "{{ lookup('env', 'ROUTER_PASSWORD') }}"
     ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o KexAlgorithms=+diffie-hellman-group14-sha1 -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa'
@@ -8,28 +9,29 @@ all:
     DGW_01:
       ansible_host: 192.168.100.101
       ansible_network_os: cisco.iosxr.iosxr
-      loopback_ip: 10.255.0.1
-      peer_ip: 10.255.0.2
-      bgp_as: 65001
+      loopback_ip: 10.216.127.20
+      peer_ip: 10.216.64.2
+      bgp_as: 7552
       vrf_name: CUST_A
-      rd: 65001:100
-      rt: 65001:100
+      rd: 7552:100
+      rt: 7552:100
       allowed_prefix: 10.100.100.0/24
     SRT_02:
       ansible_host: 192.168.100.150
       ansible_network_os: cisco.ios.ios
-      loopback_ip: 10.255.0.2
-      peer_ip: 10.255.0.1
-      bgp_as: 65001
+      loopback_ip: 10.216.64.2
+      peer_ip: 10.216.127.20
+      bgp_as: 7552
       vrf_name: CUST_A
-      rd: 65001:100
-      rt: 65001:100
+      rd: 7552:100
+      rt: 7552:100
       allowed_prefix: 10.200.200.0/24
       bgp:
-        asn: 65001
+        asn: 7552
       l3vpn:
         vrf_name: CUST_A
-        route_target: 65001:100
+        rd: 7552:100
+        route_target: 7552:100
         allowed_prefix: 10.200.200.0/24
         local_pref: 150
-        peer_ip: 10.255.0.1
+        peer_ip: 10.216.127.20
