@@ -1,8 +1,9 @@
-- name: Deploy L3VPN configuration
+---
+- name: Deploy L3VPN Configuration on IOS-XR
   hosts: all
-  gather_facts: no
+  gather_facts: false
   tasks:
-    - name: Apply L3VPN configuration to IOS-XR
+    - name: Apply L3VPN VRF and BGP configuration
       cisco.iosxr.iosxr_config:
         src: templates/l3vpn_iosxr.j2
         commit_comment: "Automated L3VPN deployment via GitOps"
