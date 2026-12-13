@@ -8,6 +8,19 @@ on:
   workflow_dispatch:
 
 jobs:
+  validate-pr-syntax:
+    if: github.event_name == 'pull_request'
+    runs-on: [self-hosted, linux, eve-ng]
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Ansible Syntax Check
+        run: |
+          if [ -f ansible/deploy_l3vpn.yml ] && [ -f ansible/inventory.yml ]; then
+            ansible-playbook -i ansible/inventory.yml ansible/deploy_l3vpn.yml --syntax-check
+          fi
+
   deploy-to-eve-ng:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: [self-hosted, linux, eve-ng]
@@ -27,6 +40,4 @@ jobs:
         run: |
           if [ -f ansible/deploy_l3vpn.yml ] && [ -f ansible/inventory.yml ]; then
             ansible-playbook -i ansible/inventory.yml ansible/deploy_l3vpn.yml
-          else
-            echo "No deployment playbook found yet."
           fi

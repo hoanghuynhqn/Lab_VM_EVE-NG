@@ -2,6 +2,7 @@ import os
 import json
 import subprocess
 import time
+import yaml
 import requests
 
 GEMINI_HOST = "generativelanguage." + "googleapis.com"
@@ -57,8 +58,11 @@ def generate_files_with_gemini(user_prompt, netbox_json):
 
     system_instruction = f"""You are a Senior NetDevOps Automation Engineer.
 Use the live NetBox device inventory below as the Single Source of Truth (IPs, platforms, roles).
-If devices are Cisco IOS-XR, use `cisco.iosxr.iosxr_config` (or `iosxr_config`), `ansible_network_os: iosxr`, and valid IOS-XR RPL (`route-policy`) / VRF / BGP VPNv4 CLI syntax.
-Always generate the main deployment playbook at `ansible/deploy_l3vpn.yml` and inventory at `ansible/inventory.yml` (using `{{{{ lookup('env', 'ROUTER_PASSWORD') }}}}` for `ansible_password`).
+CRITICAL RULES FOR ANSIBLE & CISCO IOS-XR:
+1. Put all Cisco IOS-XR CLI commands (vrf, route-policy, router bgp) inside a Jinja2 template file `ansible/templates/l3vpn_iosxr.j2`—NEVER put multi-line CLI blocks directly inside YAML `lines:`.
+2. In `ansible/deploy_l3vpn.yml`, use `iosxr_config:` with `src: templates/l3vpn_iosxr.j2` and `commit_comment: "Automated L3VPN deployment via GitOps"`.
+3. In `ansible/inventory.yml`, set `ansible_network_os: iosxr`, `ansible_connection: network_cli`, `ansible_user: hoangpv`, and `ansible_password: "{{{{ lookup('env', 'ROUTER_PASSWORD') }}}}"`.
+4. Ensure every `.yml` file is 100% valid YAML syntax.
 
 Live NetBox Inventory:
 {netbox_json}
@@ -90,9 +94,14 @@ Respond ONLY with a valid JSON object using this exact schema (no markdown fence
         url = f"https://{GEMINI_HOST}/v1beta/{model_name}:generateContent?key={api_key}"
         resp = requests.post(url, json=payload, timeout=60)
         if resp.status_code == 200:
-            print(f"Success with model: {model_name}")
             raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-            return json.loads(raw_text)
+            plan = json.loads(raw_text)
+            # Validate all generated YAML files before accepting
+            for fobj in plan["files"]:
+                if fobj["path"].endswith((".yml", ".yaml")):
+                    yaml.safe_load(fobj["content"])
+            print(f"Success & valid YAML generated with model: {model_name}")
+            return plan
         elif resp.status_code in (429, 404, 400):
             print(f"Skipping {model_name} (HTTP {resp.status_code})")
             last_err = f"{model_name}: HTTP {resp.status_code}"
