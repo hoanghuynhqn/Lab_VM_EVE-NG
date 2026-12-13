@@ -118,7 +118,7 @@ Respond ONLY with a valid JSON object using this exact schema (no markdown fence
                 print(f"Invalid YAML/JSON from {model_name}: {parse_err}")
                 last_err = str(parse_err)
                 continue
-        elif resp.status_code in (429, 404, 400):
+        elif resp.status_code in (429, 404, 400, 500, 502, 503, 504):
             print(f"Skipping {model_name} (HTTP {resp.status_code})")
             last_err = f"{model_name}: HTTP {resp.status_code}"
             continue
