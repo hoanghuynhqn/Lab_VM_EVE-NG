@@ -1,0 +1,15 @@
+---
+ansible_host: 192.168.100.11
+ansible_network_os: cisco.ios
+ansible_user: admin
+ansible_ssh_pass: cisco
+
+bgp:
+  asn: 65000
+
+l3vpn:
+  vrf_name: CUST_A
+  route_target: "65000:100"
+  allowed_prefix: "10.0.0.0/8"
+  local_pref: 150
+  peer_ip: "192.168.255.2"

@@ -1,0 +1,39 @@
+---
+- name: Manage L3VPN Routing Policy between SRT_02 and DGW_01
+  hosts: srt_dgw_devices
+  gather_facts: false
+  connection: network_cli
+
+  tasks:
+    - name: Collect current L3VPN and BGP configuration
+      cisco.ios.ios_command:
+        commands:
+          - "show ip vrf detail"
+          - "show bgp vpnv4 unicast all summary"
+          - "show run section router bgp"
+      register: l3vpn_pre_check
+
+    - name: Display current L3VPN state
+      ansible.builtin.debug
+        msg: "{{ l3vpn_pre_check.stdout }}"
+
+    - name: Generate and deploy L3VPN routing policy configuration
+      cisco.ios.ios_config:
+        template: "templates/l3vpn_policy.j2"
+      notify: Save configuration
+
+    - name: Verify post-configuration L3VPN state
+      cisco.ios.ios_command:
+        commands:
+          - "show ip vrf detail"
+          - "show bgp vpnv4 unicast all summary"
+      register: l3vpn_post_check
+
+    - name: Display post-configuration state
+      ansible.builtin.debug
+        msg: "{{ l3vpn_post_check.stdout }}"
+
+  handlers:
+    - name: Save configuration
+      cisco.ios.ios_config:
+        save_when: modified

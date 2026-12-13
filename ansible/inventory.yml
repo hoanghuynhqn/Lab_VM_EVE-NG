@@ -1,0 +1,7 @@
+---
+all:
+  children:
+    srt_dgw_devices:
+      hosts:
+        SRT_02:
+        DGW_01:

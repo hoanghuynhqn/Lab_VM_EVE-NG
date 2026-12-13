@@ -1,0 +1,19 @@
+!
+ip prefix-list PL-L3VPN-IN permit {{ l3vpn.allowed_prefix }}
+!
+route-map RM-L3VPN-EXPORT permit 10
+ match community 100
+ set extcommunity rt {{ l3vpn.route_target }}
+!
+route-map RM-L3VPN-IMPORT permit 10
+ match ip address prefix-list PL-L3VPN-IN
+ set local-preference {{ l3vpn.local_pref }}
+!
+router bgp {{ bgp.asn }}
+ address-family ipv4 vrf {{ l3vpn.vrf_name }}
+  import map RM-L3VPN-IMPORT
+  export map RM-L3VPN-EXPORT
+  neighbor {{ l3vpn.peer_ip }} activate
+  neighbor {{ l3vpn.peer_ip }} send-community extended
+ exit-address-family
+!
