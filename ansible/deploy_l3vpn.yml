@@ -1,9 +1,9 @@
 ---
 - name: Deploy L3VPN and Routing Policies on Cisco IOS-XR
-  hosts: DGW_01,SRT_02
-  gather_facts: false
+  hosts: all
+  gather_facts: no
   tasks:
-    - name: Apply L3VPN configuration
-      iosxr_config:
+    - name: Configure L3VPN via Jinja2 template
+      cisco.iosxr.iosxr_config:
         src: templates/l3vpn_iosxr.j2
         commit_comment: "Automated L3VPN deployment via GitOps"

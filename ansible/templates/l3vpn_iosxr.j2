@@ -3,24 +3,22 @@ vrf {{ vrf_name }}
  address-family ipv4 unicast
   import route-target
    {{ rt }}
-  !----
+  !
   export route-target
    {{ rt }}
-  !----
+  !
+ !
 !
-!
-route-policy PL_{{ vrf_name }}_IN
-  if destination in {{ allowed_prefix }} then
-    pass
-  else
-    drop
-  endif
+route-policy PL_L3VPN_IN
+ apply PL_PREFIX_PERMIT
 end-policy
-!
-route-policy PL_{{ vrf_name }}_OUT
+route-policy PL_PREFIX_PERMIT
+ if destination in {{ allowed_prefix }} then
   pass
+ else
+  drop
+ endif
 end-policy
-!
 router bgp {{ bgp_as }}
  vrf {{ vrf_name }}
   rd {{ rd }}
@@ -30,9 +28,10 @@ router bgp {{ bgp_as }}
     remote-as {{ bgp_as }}
     update-source Loopback0
     address-family ipv4 unicast
-     route-policy PL_{{ vrf_name }}_IN in
-     route-policy PL_{{ vrf_name }}_OUT out
+     route-policy PL_L3VPN_IN in
+     route-policy PL_L3VPN_IN out
     !
    !
   !
+ !
 !
