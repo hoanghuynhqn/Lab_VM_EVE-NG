@@ -58,11 +58,15 @@ def generate_files_with_gemini(user_prompt, netbox_json):
 
     system_instruction = f"""You are a Senior NetDevOps Automation Engineer.
 Use the live NetBox device inventory below as the Single Source of Truth (IPs, platforms, roles).
-CRITICAL RULES FOR ANSIBLE & CISCO IOS-XR:
-1. Put all Cisco IOS-XR CLI commands (vrf, route-policy, router bgp) inside a Jinja2 template file `ansible/templates/l3vpn_iosxr.j2`—NEVER put multi-line CLI blocks directly inside YAML `lines:`.
-2. In `ansible/deploy_l3vpn.yml`, use `iosxr_config:` with `src: templates/l3vpn_iosxr.j2` and `commit_comment: "Automated L3VPN deployment via GitOps"`.
-3. In `ansible/inventory.yml`, set `ansible_network_os: iosxr`, `ansible_connection: network_cli`, `ansible_user: hoangpv`, and `ansible_password: "{{{{ lookup('env', 'ROUTER_PASSWORD') }}}}"`.
-4. Ensure every `.yml` file is 100% valid YAML syntax.
+
+STRICT YAML & CISCO IOS-XR RULES (FOLLOW EVERY RULE):
+1. Generate ONLY 3 files:
+   - `ansible/inventory.yml`
+   - `ansible/templates/l3vpn_iosxr.j2`
+   - `ansible/deploy_l3vpn.yml`
+2. Put ALL Cisco IOS-XR CLI commands (`vrf`, `route-policy`, `router bgp`) ONLY inside `ansible/templates/l3vpn_iosxr.j2`. NEVER put multi-line strings or CLI commands inside `.yml` files.
+3. In `ansible/deploy_l3vpn.yml`, use `iosxr_config:` with `src: templates/l3vpn_iosxr.j2` and `commit_comment: "Automated L3VPN deployment via GitOps"`.
+4. In `ansible/inventory.yml`, define `DGW_01` and `SRT_02` using their exact `primary_ip` (without `/mask`) from NetBox, `ansible_network_os: iosxr`, `ansible_connection: network_cli`, `ansible_user: hoangpv`, `ansible_password: "{{{{ lookup('env', 'ROUTER_PASSWORD') }}}}"`, plus simple scalar vars (`loopback_ip`, `peer_ip`, `bgp_as`, `vrf_name`, `rd`, `rt`, `allowed_prefix`).
 
 Live NetBox Inventory:
 {netbox_json}
@@ -77,8 +81,16 @@ Respond ONLY with a valid JSON object using this exact schema (no markdown fence
   "pr_summary": "Markdown summary of the generated network configuration and routing policy",
   "files": [
     {{
+      "path": "ansible/inventory.yml",
+      "content": "..."
+    }},
+    {{
+      "path": "ansible/templates/l3vpn_iosxr.j2",
+      "content": "..."
+    }},
+    {{
       "path": "ansible/deploy_l3vpn.yml",
-      "content": "file content here..."
+      "content": "..."
     }}
   ]
 }}"""
@@ -94,14 +106,18 @@ Respond ONLY with a valid JSON object using this exact schema (no markdown fence
         url = f"https://{GEMINI_HOST}/v1beta/{model_name}:generateContent?key={api_key}"
         resp = requests.post(url, json=payload, timeout=60)
         if resp.status_code == 200:
-            raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-            plan = json.loads(raw_text)
-            # Validate all generated YAML files before accepting
-            for fobj in plan["files"]:
-                if fobj["path"].endswith((".yml", ".yaml")):
-                    yaml.safe_load(fobj["content"])
-            print(f"Success & valid YAML generated with model: {model_name}")
-            return plan
+            try:
+                raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+                plan = json.loads(raw_text)
+                for fobj in plan["files"]:
+                    if fobj["path"].endswith((".yml", ".yaml")):
+                        yaml.safe_load(fobj["content"])
+                print(f"Success & valid YAML generated with model: {model_name}")
+                return plan
+            except Exception as parse_err:
+                print(f"Invalid YAML/JSON from {model_name}: {parse_err}")
+                last_err = str(parse_err)
+                continue
         elif resp.status_code in (429, 404, 400):
             print(f"Skipping {model_name} (HTTP {resp.status_code})")
             last_err = f"{model_name}: HTTP {resp.status_code}"
