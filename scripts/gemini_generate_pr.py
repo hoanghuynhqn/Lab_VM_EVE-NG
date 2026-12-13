@@ -7,7 +7,7 @@ import requests
 GEMINI_HOST = "generativelanguage." + "googleapis.com"
 GITHUB_API_HOST = "api." + "github.com"
 
-def get_best_available_model(api_key):
+def get_candidate_models(api_key):
     url = f"https://{GEMINI_HOST}/v1beta/models?key={api_key}"
     resp = requests.get(url, timeout=30)
     resp.raise_for_status()
@@ -15,24 +15,24 @@ def get_best_available_model(api_key):
     valid = [
         m["name"] for m in models
         if "generateContent" in m.get("supportedGenerationMethods", [])
-        and "gemini" in m["name"]
-        and "live" not in m["name"]
-        and "tts" not in m["name"]
-        and "image" not in m["name"]
+        and ("gemini" in m["name"] or "gemma" in m["name"])
+        and all(x not in m["name"] for x in ["live", "tts", "image", "embedding", "aqa", "vision"])
     ]
-    if not valid:
-        raise RuntimeError(f"No generateContent models found: {[m['name'] for m in models]}")
-    for pref in ["gemini-4", "gemini-3", "flash", "gemini"]:
-        for name in reversed(valid):
-            if pref in name:
-                print(f"Selected Gemini model: {name}")
-                return name
-    return valid[-1]
+    # Prioritize high-quota flash/lite models first, then try remaining models on 429
+    priority_order = ["flash-lite", "flash", "gemini-3", "gemini-2.5", "gemini-2.0", "gemma"]
+    ordered = []
+    for p in priority_order:
+        for m in reversed(valid):
+            if p in m and m not in ordered:
+                ordered.append(m)
+    for m in reversed(valid):
+        if m not in ordered:
+            ordered.append(m)
+    return ordered
 
 def generate_files_with_gemini(user_prompt):
     api_key = os.environ["GEMINI_API_KEY"].strip()
-    model_name = get_best_available_model(api_key)
-    url = f"https://{GEMINI_HOST}/v1beta/{model_name}:generateContent?key={api_key}"
+    candidates = get_candidate_models(api_key)
 
     system_instruction = f"""You are a Senior NetDevOps Automation Engineer.
 Based on the user's request, generate all required Ansible playbooks, Jinja2 templates, and host_vars/inventory files for an EVE-NG lab.
@@ -57,10 +57,24 @@ Respond ONLY with a valid JSON object using this exact schema (no markdown fence
         "contents": [{"parts": [{"text": system_instruction}]}],
         "generationConfig": {"responseMimeType": "application/json"}
     }
-    resp = requests.post(url, json=payload, timeout=60)
-    resp.raise_for_status()
-    raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-    return json.loads(raw_text)
+
+    last_err = None
+    for model_name in candidates:
+        print(f"Trying model: {model_name} ...")
+        url = f"https://{GEMINI_HOST}/v1beta/{model_name}:generateContent?key={api_key}"
+        resp = requests.post(url, json=payload, timeout=60)
+        if resp.status_code == 200:
+            print(f"Success with model: {model_name}")
+            raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+            return json.loads(raw_text)
+        elif resp.status_code in (429, 404, 400):
+            print(f"Skipping {model_name} (HTTP {resp.status_code})")
+            last_err = f"{model_name}: HTTP {resp.status_code} - {resp.text[:150]}"
+            continue
+        else:
+            resp.raise_for_status()
+
+    raise RuntimeError(f"All models failed. Last error: {last_err}")
 
 def git_commit_and_push(plan):
     branch = f"{plan['branch_name']}-{int(time.time())}"
