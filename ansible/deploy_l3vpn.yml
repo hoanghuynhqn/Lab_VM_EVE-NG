@@ -1,39 +1,9 @@
 ---
-- name: Collect and Configure L3VPN Services between SRT_02 and DGW_01
-  hosts: SRT_02,DGW_01
+- name: Deploy L3VPN and Routing Policies on IOS-XR
+  hosts: DGW_01,SRT_02
   gather_facts: false
-  connection: ansible.netcommon.network_cli
   tasks:
-    - name: Gather current L3VPN and BGP configuration
-      cisco.iosxr.iosxr_command:
-        commands:
-          - "show running-config vrf"
-          - "show running-config route-policy"
-          - "show running-config router bgp"
-      register: l3vpn_facts
-
-    - name: Display current L3VPN state
-      ansible.builtin.debug:
-        msg: "{{ l3vpn_facts.stdout }}"
-
-    - name: Apply L3VPN Route Policies and VRF BGP Configuration
-      cisco.iosxr.iosxr_config:
-        lines:
-          - "route-policy RP-L3VPN-IN"
-          - "  pass"
-          - "end-policy"
-          - "!
-          - "route-policy RP-L3VPN-OUT"
-          - "  pass"
-          - "end-policy"
-          - "!
-          - "vrf CUST_VPN"
-          - "  address-family ipv4 unicast"
-          - "    import route-target"
-          - "      65000:100"
-          - "    !"
-          - "    export route-target"
-          - "      65000:100"
-          - "    !"
-          - "  !"
-          - "!"
+    - name: Configure L3VPN via Jinja2 Template
+      iosxr_config:
+        src: templates/l3vpn_iosxr.j2
+        commit_comment: "Automated L3VPN deployment via GitOps"
