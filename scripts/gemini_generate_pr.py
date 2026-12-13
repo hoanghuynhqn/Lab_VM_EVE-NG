@@ -7,10 +7,32 @@ import requests
 GEMINI_HOST = "generativelanguage." + "googleapis.com"
 GITHUB_API_HOST = "api." + "github.com"
 
+def get_best_available_model(api_key):
+    url = f"https://{GEMINI_HOST}/v1beta/models?key={api_key}"
+    resp = requests.get(url, timeout=30)
+    resp.raise_for_status()
+    models = resp.json().get("models", [])
+    valid = [
+        m["name"] for m in models
+        if "generateContent" in m.get("supportedGenerationMethods", [])
+        and "gemini" in m["name"]
+        and "live" not in m["name"]
+        and "tts" not in m["name"]
+        and "image" not in m["name"]
+    ]
+    if not valid:
+        raise RuntimeError(f"No generateContent models found: {[m['name'] for m in models]}")
+    for pref in ["gemini-4", "gemini-3", "flash", "gemini"]:
+        for name in reversed(valid):
+            if pref in name:
+                print(f"Selected Gemini model: {name}")
+                return name
+    return valid[-1]
+
 def generate_files_with_gemini(user_prompt):
     api_key = os.environ["GEMINI_API_KEY"].strip()
-    path = "/v1beta/models/gemini-2.5-flash:generateContent"
-    url = f"https://{GEMINI_HOST}{path}?key={api_key}"
+    model_name = get_best_available_model(api_key)
+    url = f"https://{GEMINI_HOST}/v1beta/{model_name}:generateContent?key={api_key}"
 
     system_instruction = f"""You are a Senior NetDevOps Automation Engineer.
 Based on the user's request, generate all required Ansible playbooks, Jinja2 templates, and host_vars/inventory files for an EVE-NG lab.
