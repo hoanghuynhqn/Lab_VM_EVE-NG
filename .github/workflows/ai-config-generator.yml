@@ -10,7 +10,7 @@ on:
       network_request:
         description: 'Describe the network configuration you want Gemini to build'
         required: true
-        default: 'Configure L3VPN VRF and BGP routing policy between SRT_02 and DGW_01'
+        default: 'Configure Cisco IOS-XR L3VPN VRF and BGP RPL routing policy between SRT_02 and DGW_01'
 
 permissions:
   contents: write
@@ -27,6 +27,8 @@ jobs:
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      NETBOX_TOKEN: ${{ secrets.NETBOX_TOKEN }}
+      NETBOX_URL: "http://192.168.75.129"
       ISSUE_TITLE: ${{ github.event.issue.title }}
       ISSUE_BODY: ${{ github.event.issue.body }}
       INPUT_REQ: ${{ github.event.inputs.network_request }}
@@ -34,7 +36,7 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Ask Gemini to Generate Configs & Commit to Git
+      - name: Query NetBox & Ask Gemini to Generate Configs
         run: |
           export USER_REQUEST="${INPUT_REQ:-${ISSUE_TITLE}: ${ISSUE_BODY}}"
           python3 scripts/gemini_generate_pr.py

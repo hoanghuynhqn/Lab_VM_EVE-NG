@@ -8,19 +8,25 @@ on:
   workflow_dispatch:
 
 jobs:
-  verify-lab-connection:
+  deploy-to-eve-ng:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: [self-hosted, linux, eve-ng]
+    env:
+      ROUTER_PASSWORD: ${{ secrets.ROUTER_PASSWORD }}
+      ANSIBLE_HOST_KEY_CHECKING: "False"
     steps:
-      - name: Checkout Lab Repository
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Verify Local Tools (Ansible & Python)
-        run: |
-          echo "Runner Host: $(hostname)"
-          ansible --version | head -n 1
-          python3 --version
-
-      - name: Test Reachability to EVE-NG & NetBox
+      - name: Verify EVE-NG & NetBox Reachability
         run: |
           ping -c 2 192.168.75.134
           ping -c 2 192.168.75.129
+
+      - name: Push Generated L3VPN Config to EVE-NG Routers
+        run: |
+          if [ -f ansible/deploy_l3vpn.yml ] && [ -f ansible/inventory.yml ]; then
+            ansible-playbook -i ansible/inventory.yml ansible/deploy_l3vpn.yml
+          else
+            echo "No deployment playbook found yet."
+          fi
