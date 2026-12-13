@@ -1,0 +1,33 @@
+vrf {{ vrf_name }}
+ rd {{ rd }}
+ address-family ipv4 unicast
+  import route-target
+   extcommunity rt {{ rt }}
+  !
+  export route-target
+   extcommunity rt {{ rt }}
+  !
+ !
+!
+route-policy PL_L3VPN_IN_{{ vrf_name }}
+  if destination in {{ allowed_prefix }} then
+    pass
+  else
+    drop
+  endif
+end-policy
+router bgp {{ bgp_as }}
+ vrf {{ vrf_name }}
+  rd {{ rd }}
+  address-family ipv4 unicast
+   allocate-label all
+   neighbor {{ peer_ip }}
+    remote-as {{ bgp_as }}
+    update-source Loopback0
+    address-family ipv4 unicast
+     route-policy PL_L3VPN_IN_{{ vrf_name }} in
+     route-policy pass-all out
+    !
+   !
+  !
+!
