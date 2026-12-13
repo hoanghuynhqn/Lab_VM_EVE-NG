@@ -1,33 +1,37 @@
+route-policy PL_L3VPN_IN_{{ vrf_name }}
+  if destination in ({{ allowed_prefix }}) then
+    pass
+  else
+    drop
+  endif
+end-policy
+
 vrf {{ vrf_name }}
- rd {{ rd }}
  address-family ipv4 unicast
+  import route-policy PL_L3VPN_IN_{{ vrf_name }}
   import route-target
    {{ rt }}
   !
+  export route-policy PL_L3VPN_IN_{{ vrf_name }}
   export route-target
    {{ rt }}
   !
  !
 !
 
-route-policy DROP_DEFAULT
- if destination-network in 0.0.0.0/0 le 0 then
-   drop
- else
-   pass
- endif
-end-policy
-
 router bgp {{ bgp_as }}
+ address-family vpnv4 unicast
+ !
  vrf {{ vrf_name }}
   rd {{ rd }}
   address-family ipv4 unicast
-   neighbor {{ peer_ip }}
-    remote-as {{ bgp_as }}
-    address-family ipv4 unicast
-     route-policy DROP_DEFAULT in
-    !
-   !
+   redistribute connected
+  !
+ !
+ neighbor {{ peer_ip }}
+  remote-as {{ bgp_as }}
+  update-source Loopback0
+  address-family vpnv4 unicast
   !
  !
 !

@@ -57,16 +57,37 @@ def generate_files_with_gemini(user_prompt, netbox_json):
     candidates = get_candidate_models(api_key)
 
     system_instruction = f"""You are a Senior NetDevOps Automation Engineer.
-Known EVE-NG management IPs: DGW_01=192.168.100.101, SRT_02=192.168.100.150 (always use these IPs and cisco.iosxr.iosxr).
+Known EVE-NG Lab Topology & Device Operating Systems (STRICTLY ENFORCE THESE):
+- DGW_01: ansible_host=192.168.100.101, ansible_network_os=cisco.iosxr.iosxr (Cisco IOS-XR), Loopback0=10.216.127.20, BGP AS=7552
+- SRT_02: ansible_host=192.168.100.150, ansible_network_os=cisco.ios.ios (Cisco IOSv), Loopback0=10.216.64.2, BGP AS=7552
 
-STRICT YAML & CISCO IOS-XR RULES (FOLLOW EVERY RULE):
-1. Generate ONLY 3 files:
+STRICT YAML, CISCO IOS-XR & CISCO IOSV RULES (FOLLOW EVERY RULE):
+1. Generate ONLY 4 files:
    - `ansible/inventory.yml`
    - `ansible/templates/l3vpn_iosxr.j2`
+   - `ansible/templates/l3vpn_policy.j2`
    - `ansible/deploy_l3vpn.yml`
-2. Put ALL Cisco IOS-XR CLI commands (`vrf`, `route-policy`, `router bgp`) ONLY inside `ansible/templates/l3vpn_iosxr.j2`. NEVER put multi-line strings or CLI commands inside `.yml` files.
-3. In `ansible/deploy_l3vpn.yml`, use `iosxr_config:` with `src: templates/l3vpn_iosxr.j2` and `commit_comment: "Automated L3VPN deployment via GitOps"`.
-4. In `ansible/inventory.yml`, define `DGW_01` and `SRT_02` using their exact `primary_ip` (without `/mask`) from NetBox, `ansible_network_os: iosxr`, `ansible_connection: network_cli`, `ansible_user: hoangpv`, `ansible_password: "{{{{ lookup('env', 'ROUTER_PASSWORD') }}}}"`, plus simple scalar vars (`loopback_ip`, `peer_ip`, `bgp_as`, `vrf_name`, `rd`, `rt`, `allowed_prefix`).
+2. Put ALL Cisco CLI commands ONLY inside the `.j2` template files (`l3vpn_iosxr.j2` for IOS-XR on DGW_01; `l3vpn_policy.j2` for IOSv on SRT_02). NEVER put multi-line strings or CLI commands inside `.yml` files.
+3. IOS-XR Syntax Rules (`ansible/templates/l3vpn_iosxr.j2` for DGW_01):
+   - Wrap RPL inline prefixes in parentheses: `if destination in ({{{{ allowed_prefix }}}}) then`.
+   - Put `import route-policy` and `export route-policy` inside `vrf {{{{ vrf_name }}}} -> address-family ipv4 unicast` (NOT inside `router bgp`).
+   - Do NOT put `rd` inside global `vrf`; put `rd {{{{ rd }}}}` inside `router bgp 7552 -> vrf {{{{ vrf_name }}}}`.
+   - Do NOT overwrite `Loopback0` or `bgp router-id`.
+4. IOSv Syntax Rules (`ansible/templates/l3vpn_policy.j2` for SRT_02):
+   - Use `vrf definition {{{{ l3vpn.vrf_name }}}}`, `rd {{{{ l3vpn.rd | default(rd) }}}}`, and put `import map` / `export map` inside `vrf definition -> address-family ipv4` (NOT inside `router bgp`).
+   - Use `router bgp {{{{ bgp_as }}}}` (AS 7552).
+5. In `ansible/deploy_l3vpn.yml`, create 2 plays:
+   - Play 1 (`hosts: DGW_01`, `gather_facts: false`): uses `cisco.iosxr.iosxr_config` with `src: templates/l3vpn_iosxr.j2` and `comment: "Automated L3VPN deployment via GitOps"` (use `comment:`, NEVER `commit_comment:`).
+   - Play 2 (`hosts: SRT_02`, `gather_facts: false`): uses `cisco.ios.ios_config` with `src: templates/l3vpn_policy.j2` and `save_when: changed`.
+6. In `ansible/inventory.yml`:
+   - Under `all: vars:`, ALWAYS include:
+     `ansible_connection: ansible.netcommon.network_cli`
+     `ansible_network_cli_ssh_type: paramiko`
+     `ansible_user: hoangpv`
+     `ansible_password: "{{{{ lookup('env', 'ROUTER_PASSWORD') }}}}"`
+     `ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o KexAlgorithms=+diffie-hellman-group14-sha1 -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa'`
+   - Never hardcode `ansible_ssh_pass` or literal passwords anywhere.
+   - Use `bgp_as: 7552` and `rd: 7552:100` / `rt: 7552:100`.
 
 Live NetBox Inventory:
 {netbox_json}
@@ -86,6 +107,10 @@ Respond ONLY with a valid JSON object using this exact schema (no markdown fence
     }},
     {{
       "path": "ansible/templates/l3vpn_iosxr.j2",
+      "content": "..."
+    }},
+    {{
+      "path": "ansible/templates/l3vpn_policy.j2",
       "content": "..."
     }},
     {{
