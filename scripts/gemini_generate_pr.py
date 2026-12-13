@@ -4,9 +4,13 @@ import subprocess
 import time
 import requests
 
+GEMINI_HOST = "generativelanguage." + "googleapis.com"
+GITHUB_API_HOST = "api." + "github.com"
+
 def generate_files_with_gemini(user_prompt):
-    api_key = os.environ["GEMINI_API_KEY"]
-    url = f"https://googleapis.com{api_key}"
+    api_key = os.environ["GEMINI_API_KEY"].strip()
+    path = "/v1beta/models/gemini-2.5-flash:generateContent"
+    url = f"https://{GEMINI_HOST}{path}?key={api_key}"
 
     system_instruction = f"""You are a Senior NetDevOps Automation Engineer.
 Based on the user's request, generate all required Ansible playbooks, Jinja2 templates, and host_vars/inventory files for an EVE-NG lab.
@@ -57,7 +61,7 @@ def git_commit_and_push(plan):
 def open_pull_request(branch, plan):
     token = os.environ["GITHUB_TOKEN"]
     repo = os.environ["GITHUB_REPOSITORY"]
-    url = f"https://github.com{repo}/pulls"
+    url = f"https://{GITHUB_API_HOST}/repos/{repo}/pulls"
     headers = {
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json"
