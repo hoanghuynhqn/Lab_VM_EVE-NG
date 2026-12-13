@@ -39,5 +39,5 @@ jobs:
       - name: Push Generated L3VPN Config to EVE-NG Routers
         run: |
           if [ -f ansible/deploy_l3vpn.yml ] && [ -f ansible/inventory.yml ]; then
-            ansible-playbook -i ansible/inventory.yml ansible/deploy_l3vpn.yml -e "ansible_network_os=cisco.iosxr.iosxr"
+            ansible-playbook -i ansible/inventory.yml ansible/deploy_l3vpn.yml
           fi
