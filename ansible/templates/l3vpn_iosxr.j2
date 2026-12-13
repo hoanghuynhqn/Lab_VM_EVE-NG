@@ -1,38 +1,25 @@
 vrf {{ vrf_name }}
- rd {{ rd }}
  address-family ipv4 unicast
-  import route-target
-   {{ rt }}
-  !----
-  export route-target
-   {{ rt }}
-  !----
+  import route-target {{ rt }}
+  export route-target {{ rt }}
+ !
 !
-!
-route-policy PL_{{ vrf_name }}_IN
-  if destination in {{ allowed_prefix }} then
-    pass
-  else
-    drop
-  endif
-end-policy
-!
-route-policy PL_{{ vrf_name }}_OUT
+route-policy BGP_L3VPN_IN
+ if destination in ({{ allowed_prefix }}) then
   pass
+ else
+  drop
+ endif
 end-policy
 !
 router bgp {{ bgp_as }}
  vrf {{ vrf_name }}
   rd {{ rd }}
   address-family ipv4 unicast
-   allocate-label label-per-prefix
    neighbor {{ peer_ip }}
     remote-as {{ bgp_as }}
-    update-source Loopback0
-    address-family ipv4 unicast
-     route-policy PL_{{ vrf_name }}_IN in
-     route-policy PL_{{ vrf_name }}_OUT out
-    !
+    route-policy BGP_L3VPN_IN in
+    route-policy BGP_L3VPN_IN out
    !
   !
-!
+ !
