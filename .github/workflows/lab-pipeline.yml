@@ -1,0 +1,27 @@
+name: NetDevOps Lab CI/CD
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  verify-lab-connection:
+    runs-on: [self-hosted, linux, eve-ng]
+    steps:
+      - name: Checkout Lab Repository
+        uses: actions/checkout@v4
+
+      - name: Verify Local Tools (Ansible & Python)
+        run: |
+          echo "Runner Host: $(hostname)"
+          ansible --version | head -n 1
+          python3 --version
+
+      - name: Test Reachability to EVE-NG & NetBox
+        run: |
+          # Replace these IPs with your actual EVE-NG and NetBox IPs
+          ping -c 2 192.168.1.10 || echo "EVE-NG IP unreachable"
+          ping -c 2 192.168.1.20 || echo "NetBox IP unreachable"
