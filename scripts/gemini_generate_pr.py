@@ -57,7 +57,7 @@ def generate_files_with_gemini(user_prompt, netbox_json):
     candidates = get_candidate_models(api_key)
 
     system_instruction = f"""You are a Senior NetDevOps Automation Engineer.
-Use the live NetBox device inventory below as the Single Source of Truth (IPs, platforms, roles).
+Known EVE-NG management IPs: DGW_01=192.168.100.101, SRT_02=192.168.100.150 (always use these IPs and cisco.iosxr.iosxr).
 
 STRICT YAML & CISCO IOS-XR RULES (FOLLOW EVERY RULE):
 1. Generate ONLY 3 files:
