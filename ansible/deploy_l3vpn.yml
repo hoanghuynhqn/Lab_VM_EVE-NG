@@ -1,18 +1,9 @@
 ---
-- name: Deploy L3VPN Configuration on IOS-XR (DGW_01)
-  hosts: DGW_01
+- name: Deploy L3VPN and Route Policies on Cisco IOS-XR
+  hosts: all
   gather_facts: false
   tasks:
-    - name: Apply L3VPN VRF and BGP configuration on IOS-XR
+    - name: Configure L3VPN and BGP policies via template
       cisco.iosxr.iosxr_config:
         src: templates/l3vpn_iosxr.j2
-        comment: "Automated L3VPN deployment via GitOps"
-
-- name: Deploy L3VPN Configuration on IOSv (SRT_02)
-  hosts: SRT_02
-  gather_facts: false
-  tasks:
-    - name: Apply L3VPN policy and BGP configuration on IOSv
-      cisco.ios.ios_config:
-        src: templates/l3vpn_policy.j2
-        save_when: changed
+        commit_comment: "Automated L3VPN deployment via GitOps"
