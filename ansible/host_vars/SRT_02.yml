@@ -1,5 +1,5 @@
 ---
-ansible_host: 192.168.100.12
+ansible_host: 192.168.100.150
 ansible_network_os: cisco.ios
 ansible_user: admin
 ansible_ssh_pass: cisco
