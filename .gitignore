@@ -1,0 +1,10 @@
+# Secrets and environment variables
+.env
+*.pem
+*.key
+*vault_pass*
+
+# Python & Ansible temporary files
+__pycache__/
+*.retry
+.venv/
